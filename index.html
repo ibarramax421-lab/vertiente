@@ -873,6 +873,7 @@ const mesActual2=hoyD2.getMonth()+1;
 function primerDiaMes2(y,m){return y+"-"+("0"+m).slice(-2)+"-01";}
 const [statsCustomDesde,setStatsCustomDesde]=useState(primerDiaMes2(anoActual2,mesActual2));
 const [statsCustomHasta,setStatsCustomHasta]=useState(today());
+const [statsAumCustom,setStatsAumCustom]=useState("");
 const EC={nombre:"",telefono:"",email:"",direccion:"",ciudad:"Colon",provincia:"Buenos Aires",pais:"Argentina",zona:"Z1",notas:"",lat:null,lng:null};
 const [fC,setFC]=useState(EC);
 const [fP,setFP]=useState({clienteId:"",productoId:"",cantidad:1,repId:"",fecha:today(),estado:"pendiente"});
@@ -1281,15 +1282,25 @@ return(<div key={p.id} style={{marginBottom:14}}>
 <div style={{background:"#1c1003",borderRadius:13,padding:16,marginBottom:12,border:"1px solid #854d0e"}}>
 <div style={{fontWeight:700,color:C.warn,marginBottom:10,fontSize:14}}>💡 Simulador de aumento</div>
 <div style={{color:C.text2,fontSize:12,marginBottom:10}}>Si aumentas los precios X%, ¿cuánto más hubieras ganado en este período?</div>
+<div style={{display:"flex",alignItems:"center",gap:8,marginBottom:12,background:C.bg2,borderRadius:10,padding:"10px 12px"}}>
+<span style={{color:C.text2,fontSize:12,flexShrink:0}}>% personalizado:</span>
+<input type="number" min={0} max={100} step={0.5} style={{...S.inp,padding:"6px 10px",fontSize:14,flex:1}} placeholder="Ej: 2.5" value={statsAumCustom} onChange={e=>setStatsAumCustom(e.target.value)}/>
+<span style={{color:C.text2,fontSize:12,flexShrink:0}}>%</span>
+</div>
 {byPr.map(p=>{
 const pr=productos.find(x=>x.id===p.id);
+const aumCustom=Number(statsAumCustom)||0;
 return(<div key={p.id} style={{marginBottom:8,background:C.bg2,borderRadius:10,padding:"10px 12px"}}>
-<div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:4}}>
+<div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:6}}>
 <span style={{color:C.text,fontSize:13,fontWeight:600}}>{p.name}</span>
 <span style={{color:C.text2,fontSize:11}}>Precio actual: {fmt(pr?.price||0)}</span>
 </div>
-<div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
-{[5,10,15,20].map(aum=>{
+{aumCustom>0&&(<div style={{background:"#0c2a1a",border:"1px solid "+C.grn2,borderRadius:8,padding:"6px 10px",marginBottom:6,display:"flex",justifyContent:"space-between"}}>
+<span style={{color:C.grn3,fontSize:12,fontWeight:700}}>+{statsAumCustom}% personalizado</span>
+<span style={{color:C.grn3,fontSize:13,fontWeight:900}}>+{fmt(p.ing*(aumCustom/100))}</span>
+</div>)}
+<div style={{display:"flex",gap:5,flexWrap:"wrap"}}>
+{[2,3,5,10,15,20].map(aum=>{
 const extra=p.ing*(aum/100);
 return(<span key={aum} style={{background:"#1c1003",border:"1px solid #854d0e",borderRadius:8,padding:"4px 8px",fontSize:11,color:C.warn,fontWeight:700}}>+{aum}% → +{fmt(extra)}</span>);
 })}
