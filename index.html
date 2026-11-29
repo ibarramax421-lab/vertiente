@@ -866,6 +866,13 @@ const [insumoMsg,setInsumoMsg]=useState("");
 const [subMapa,setSubMapa]=useState("general");
 const [fechaMapa,setFechaMapa]=useState(today());
 const [fotoFile,setFotoFile]=useState(null);
+const [statsPeriodo,setStatsPeriodo]=useState("mes");
+const hoyD2=new Date(today());
+const anoActual2=hoyD2.getFullYear();
+const mesActual2=hoyD2.getMonth()+1;
+function primerDiaMes2(y,m){return y+"-"+("0"+m).slice(-2)+"-01";}
+const [statsCustomDesde,setStatsCustomDesde]=useState(primerDiaMes2(anoActual2,mesActual2));
+const [statsCustomHasta,setStatsCustomHasta]=useState(today());
 const EC={nombre:"",telefono:"",email:"",direccion:"",ciudad:"Colon",provincia:"Buenos Aires",pais:"Argentina",zona:"Z1",notas:"",lat:null,lng:null};
 const [fC,setFC]=useState(EC);
 const [fP,setFP]=useState({clienteId:"",productoId:"",cantidad:1,repId:"",fecha:today(),estado:"pendiente"});
@@ -1172,32 +1179,23 @@ if(tab==="stats"){
 // --- helpers de fecha ---
 function fmtMes(yyyy,mm){const nombres=["Ene","Feb","Mar","Abr","May","Jun","Jul","Ago","Sep","Oct","Nov","Dic"];return nombres[mm-1]+" "+yyyy;}
 const hoyStr=today();
-const hoyD=new Date(hoyStr);
-const anoActual=hoyD.getFullYear();
-const mesActual=hoyD.getMonth()+1;
-const mesPasadoAno=mesActual===1?anoActual-1:anoActual;
-const mesPasadoNum=mesActual===1?12:mesActual-1;
-function primerDiaMes(y,m){return y+"-"+("0"+m).slice(-2)+"-01";}
-function ultimoDiaMes(y,m){return new Date(y,m,0).getFullYear()+"-"+("0"+new Date(y,m,0).getMonth()+1).slice(-2)+"-"+("0"+new Date(y,m,0).getDate()).slice(-2);}
+const mesPasadoAno=mesActual2===1?anoActual2-1:anoActual2;
+const mesPasadoNum=mesActual2===1?12:mesActual2-1;
+function ultimoDiaMes(y,m){var d=new Date(y,m,0);return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2);}
 function lunesDeEstaSemana(){var d=new Date(hoyStr);var dia=d.getDay()||7;d.setDate(d.getDate()-dia+1);return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2);}
-// periodos predefinidos
-const PERIODOS=[
-{id:"hoy",label:"Hoy"},
-{id:"semana",label:"Esta semana"},
-{id:"mes",label:"Este mes"},
-{id:"mes_ant",label:"Mes anterior"},
-{id:"ano",label:"Este año"},
-{id:"custom",label:"Rango propio"},
-];
-const [periodo,setPeriodo]=useState("mes");
-const [customDesde,setCustomDesde]=useState(primerDiaMes(anoActual,mesActual));
-const [customHasta,setCustomHasta]=useState(hoyStr);
+const PERIODOS=[{id:"hoy",label:"Hoy"},{id:"semana",label:"Esta semana"},{id:"mes",label:"Este mes"},{id:"mes_ant",label:"Mes anterior"},{id:"ano",label:"Este año"},{id:"custom",label:"Rango propio"}];
+const periodo=statsPeriodo;
+const setPeriodo=setStatsPeriodo;
+const customDesde=statsCustomDesde;
+const setCustomDesde=setStatsCustomDesde;
+const customHasta=statsCustomHasta;
+const setCustomHasta=setStatsCustomHasta;
 function getRango(){
 if(periodo==="hoy")return{desde:hoyStr,hasta:hoyStr};
 if(periodo==="semana")return{desde:lunesDeEstaSemana(),hasta:hoyStr};
-if(periodo==="mes")return{desde:primerDiaMes(anoActual,mesActual),hasta:hoyStr};
-if(periodo==="mes_ant")return{desde:primerDiaMes(mesPasadoAno,mesPasadoNum),hasta:ultimoDiaMes(mesPasadoAno,mesPasadoNum)};
-if(periodo==="ano")return{desde:anoActual+"-01-01",hasta:hoyStr};
+if(periodo==="mes")return{desde:primerDiaMes2(anoActual2,mesActual2),hasta:hoyStr};
+if(periodo==="mes_ant")return{desde:primerDiaMes2(mesPasadoAno,mesPasadoNum),hasta:ultimoDiaMes(mesPasadoAno,mesPasadoNum)};
+if(periodo==="ano")return{desde:anoActual2+"-01-01",hasta:hoyStr};
 return{desde:customDesde,hasta:customHasta};
 }
 const rango=getRango();
@@ -1224,7 +1222,7 @@ const pedAnt=pedidos.filter(p=>p.estado==="entregado"&&p.fecha>=antDesde&&p.fech
 const totalAnt=pedAnt.reduce((a,p)=>a+p.total,0);
 const difPorc=totalAnt>0?((totalVentasPer-totalAnt)/totalAnt*100).toFixed(1):null;
 const totalBidones=clientes.reduce((a,c)=>a+(c.bidones||0),0);
-const labelPeriodo=periodo==="hoy"?"Hoy":periodo==="semana"?"Esta semana":periodo==="mes"?fmtMes(anoActual,mesActual):periodo==="mes_ant"?fmtMes(mesPasadoAno,mesPasadoNum):periodo==="ano"?String(anoActual):rango.desde+" → "+rango.hasta;
+const labelPeriodo=periodo==="hoy"?"Hoy":periodo==="semana"?"Esta semana":periodo==="mes"?fmtMes(anoActual2,mesActual2):periodo==="mes_ant"?fmtMes(mesPasadoAno,mesPasadoNum):periodo==="ano"?String(anoActual2):rango.desde+" → "+rango.hasta;
 return(<div style={{padding:"14px 12px 100px",maxWidth:560,margin:"0 auto"}}>
 {/* selector de periodo */}
 <div style={{display:"flex",gap:5,overflowX:"auto",marginBottom:14,paddingBottom:2,WebkitOverflowScrolling:"touch"}}>
