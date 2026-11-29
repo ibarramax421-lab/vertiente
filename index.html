@@ -1295,9 +1295,15 @@ return(<div key={p.id} style={{marginBottom:8,background:C.bg2,borderRadius:10,p
 <span style={{color:C.text,fontSize:13,fontWeight:600}}>{p.name}</span>
 <span style={{color:C.text2,fontSize:11}}>Precio actual: {fmt(pr?.price||0)}</span>
 </div>
-{aumCustom>0&&(<div style={{background:"#0c2a1a",border:"1px solid "+C.grn2,borderRadius:8,padding:"6px 10px",marginBottom:6,display:"flex",justifyContent:"space-between"}}>
+{aumCustom>0&&(<div style={{background:"#0c2a1a",border:"1px solid "+C.grn2,borderRadius:8,padding:"8px 10px",marginBottom:6}}>
+<div style={{display:"flex",justifyContent:"space-between",marginBottom:4}}>
 <span style={{color:C.grn3,fontSize:12,fontWeight:700}}>+{statsAumCustom}% personalizado</span>
 <span style={{color:C.grn3,fontSize:13,fontWeight:900}}>+{fmt(p.ing*(aumCustom/100))}</span>
+</div>
+<div style={{display:"flex",justifyContent:"space-between"}}>
+<span style={{color:C.text2,fontSize:11}}>Precio nuevo por unidad</span>
+<span style={{color:C.grn3,fontSize:13,fontWeight:800}}>{fmt(Math.round((pr?.price||0)*(1+aumCustom/100)))}</span>
+</div>
 </div>)}
 <div style={{display:"flex",gap:5,flexWrap:"wrap"}}>
 {[2,3,5,10,15,20].map(aum=>{
