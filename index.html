@@ -1169,14 +1169,151 @@ return(<div style={{padding:"14px 14px 100px",maxWidth:560,margin:"0 auto"}}>
 </div>);}
 
 if(tab==="stats"){
-const tot=pedidos.reduce((a,p)=>a+p.total,0);
-const byPr=productos.map(pr=>({...pr,uds:pedidos.filter(p=>p.productoId===pr.id).reduce((a,p)=>a+p.cantidad,0),ing:pedidos.filter(p=>p.productoId===pr.id&&p.pagado).reduce((a,p)=>a+p.total,0)})).sort((a,b)=>b.uds-a.uds);
-const topC=clientes.map(c=>({...c,tot:pedidos.filter(p=>p.clienteId===c.id).reduce((a,p)=>a+p.total,0),n:pedidos.filter(p=>p.clienteId===c.id).length})).sort((a,b)=>b.tot-a.tot).slice(0,20);
+// --- helpers de fecha ---
+function fmtMes(yyyy,mm){const nombres=["Ene","Feb","Mar","Abr","May","Jun","Jul","Ago","Sep","Oct","Nov","Dic"];return nombres[mm-1]+" "+yyyy;}
+const hoyStr=today();
+const hoyD=new Date(hoyStr);
+const anoActual=hoyD.getFullYear();
+const mesActual=hoyD.getMonth()+1;
+const mesPasadoAno=mesActual===1?anoActual-1:anoActual;
+const mesPasadoNum=mesActual===1?12:mesActual-1;
+function primerDiaMes(y,m){return y+"-"+("0"+m).slice(-2)+"-01";}
+function ultimoDiaMes(y,m){return new Date(y,m,0).getFullYear()+"-"+("0"+new Date(y,m,0).getMonth()+1).slice(-2)+"-"+("0"+new Date(y,m,0).getDate()).slice(-2);}
+function lunesDeEstaSemana(){var d=new Date(hoyStr);var dia=d.getDay()||7;d.setDate(d.getDate()-dia+1);return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2);}
+// periodos predefinidos
+const PERIODOS=[
+{id:"hoy",label:"Hoy"},
+{id:"semana",label:"Esta semana"},
+{id:"mes",label:"Este mes"},
+{id:"mes_ant",label:"Mes anterior"},
+{id:"ano",label:"Este año"},
+{id:"custom",label:"Rango propio"},
+];
+const [periodo,setPeriodo]=useState("mes");
+const [customDesde,setCustomDesde]=useState(primerDiaMes(anoActual,mesActual));
+const [customHasta,setCustomHasta]=useState(hoyStr);
+function getRango(){
+if(periodo==="hoy")return{desde:hoyStr,hasta:hoyStr};
+if(periodo==="semana")return{desde:lunesDeEstaSemana(),hasta:hoyStr};
+if(periodo==="mes")return{desde:primerDiaMes(anoActual,mesActual),hasta:hoyStr};
+if(periodo==="mes_ant")return{desde:primerDiaMes(mesPasadoAno,mesPasadoNum),hasta:ultimoDiaMes(mesPasadoAno,mesPasadoNum)};
+if(periodo==="ano")return{desde:anoActual+"-01-01",hasta:hoyStr};
+return{desde:customDesde,hasta:customHasta};
+}
+const rango=getRango();
+const pedFilt=pedidos.filter(p=>p.estado==="entregado"&&p.fecha>=rango.desde&&p.fecha<=rango.hasta);
+const totalVentasPer=pedFilt.reduce((a,p)=>a+p.total,0);
+const totalUndsPer=pedFilt.reduce((a,p)=>a+p.cantidad,0);
+const totalCobradoPer=pedFilt.filter(p=>p.pagado).reduce((a,p)=>a+p.total,0);
+const totalDeudaPer=pedFilt.filter(p=>!p.pagado).reduce((a,p)=>a+p.total,0);
+const byPr=productos.map(pr=>{
+const pf=pedFilt.filter(p=>p.productoId===pr.id);
+return{...pr,uds:pf.reduce((a,p)=>a+p.cantidad,0),ing:pf.reduce((a,p)=>a+p.total,0)};
+}).filter(x=>x.uds>0).sort((a,b)=>b.uds-a.uds);
+const topC=clientes.map(c=>{
+const pf=pedFilt.filter(p=>p.clienteId===c.id);
+return{...c,tot:pf.reduce((a,p)=>a+p.total,0),n:pf.length};
+}).filter(x=>x.n>0).sort((a,b)=>b.tot-a.tot).slice(0,15);
+// comparacion con periodo anterior (mismo largo)
+const diasRango=Math.max(1,Math.round((new Date(rango.hasta)-new Date(rango.desde))/(1000*60*60*24))+1);
+const dAnteriorHasta=new Date(rango.desde);dAnteriorHasta.setDate(dAnteriorHasta.getDate()-1);
+const dAnteriorDesde=new Date(dAnteriorHasta);dAnteriorDesde.setDate(dAnteriorDesde.getDate()-(diasRango-1));
+function ds(d){return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2);}
+const antDesde=ds(dAnteriorDesde),antHasta=ds(dAnteriorHasta);
+const pedAnt=pedidos.filter(p=>p.estado==="entregado"&&p.fecha>=antDesde&&p.fecha<=antHasta);
+const totalAnt=pedAnt.reduce((a,p)=>a+p.total,0);
+const difPorc=totalAnt>0?((totalVentasPer-totalAnt)/totalAnt*100).toFixed(1):null;
 const totalBidones=clientes.reduce((a,c)=>a+(c.bidones||0),0);
-return(<div style={{padding:"14px 14px 100px",maxWidth:560,margin:"0 auto"}}>
-<div style={{background:"#1c1003",border:"1px solid #854d0e",borderRadius:13,padding:16,marginBottom:13}}><div style={{fontWeight:700,color:C.warn,marginBottom:4,fontSize:14}}>Bidones en calle</div><div style={{fontSize:32,fontWeight:900,color:C.warn}}>{totalBidones}</div></div>
-<div style={{background:C.card,borderRadius:13,padding:16,marginBottom:13,border:"1px solid "+C.border}}><div style={{fontWeight:700,color:C.text,marginBottom:11}}>Productos mas vendidos</div>{byPr.map(p=>(<div key={p.id} style={{marginBottom:12}}><div style={{display:"flex",justifyContent:"space-between",marginBottom:4}}><span style={{color:C.text3,fontSize:13}}>{p.name}</span><span style={{color:C.grn3,fontWeight:700,fontSize:13}}>{p.uds} unid - {fmt(p.ing)}</span></div><div style={{background:C.bg2,borderRadius:99,height:6}}><div style={{height:"100%",background:"linear-gradient(90deg,"+C.grn2+","+C.acc3+")",width:(tot>0?(p.ing/tot)*100:0)+"%",borderRadius:99}}/></div></div>))}</div>
-<div style={{background:C.card,borderRadius:13,padding:16,border:"1px solid "+C.border}}><div style={{fontWeight:700,color:C.text,marginBottom:11}}>Mejores clientes</div>{topC.map((c,i)=>(<div key={c.id} style={{display:"flex",alignItems:"center",gap:10,padding:"9px 0",borderBottom:"1px solid "+C.border}}><div style={{width:26,height:26,borderRadius:"50%",flexShrink:0,background:[C.acc2,"#0077aa","#005580"][i]||C.bg3,display:"flex",alignItems:"center",justifyContent:"center",color:"#fff",fontWeight:900,fontSize:11}}>{i+1}</div><div style={{flex:1}}><div style={{color:C.text,fontWeight:600,fontSize:13}}>{c.nombre}</div><div style={{color:C.text2,fontSize:11}}>{c.n} pedidos{(c.bidones||0)>0?" · Bidones: "+c.bidones:""}</div></div><div style={{color:C.acc3,fontWeight:700}}>{fmt(c.tot)}</div></div>))}</div>
+const labelPeriodo=periodo==="hoy"?"Hoy":periodo==="semana"?"Esta semana":periodo==="mes"?fmtMes(anoActual,mesActual):periodo==="mes_ant"?fmtMes(mesPasadoAno,mesPasadoNum):periodo==="ano"?String(anoActual):rango.desde+" → "+rango.hasta;
+return(<div style={{padding:"14px 12px 100px",maxWidth:560,margin:"0 auto"}}>
+{/* selector de periodo */}
+<div style={{display:"flex",gap:5,overflowX:"auto",marginBottom:14,paddingBottom:2,WebkitOverflowScrolling:"touch"}}>
+{PERIODOS.map(p=>(<button key={p.id} onClick={()=>setPeriodo(p.id)} style={{flexShrink:0,padding:"9px 13px",borderRadius:20,border:"1px solid "+(periodo===p.id?C.border2:C.border),background:periodo===p.id?C.bg3:C.bg2,color:periodo===p.id?C.acc3:C.text2,cursor:"pointer",fontWeight:700,fontSize:12}}>{p.label}</button>))}
+</div>
+{periodo==="custom"&&(<div style={{display:"flex",gap:8,marginBottom:14}}>
+<Fld label="Desde"><input type="date" style={{...S.inp,padding:"10px 12px",fontSize:14}} value={customDesde} onChange={e=>setCustomDesde(e.target.value)}/></Fld>
+<Fld label="Hasta"><input type="date" style={{...S.inp,padding:"10px 12px",fontSize:14}} value={customHasta} onChange={e=>setCustomHasta(e.target.value)}/></Fld>
+</div>)}
+{/* resumen del periodo */}
+<div style={{background:C.card,borderRadius:13,padding:16,marginBottom:12,border:"1px solid "+C.border2}}>
+<div style={{fontWeight:800,color:C.acc3,fontSize:14,marginBottom:12}}>📊 {labelPeriodo}</div>
+<div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:4}}>
+<span style={{color:C.text3,fontSize:13}}>Total ventas</span>
+<span style={{color:C.grn3,fontWeight:900,fontSize:22}}>{fmt(totalVentasPer)}</span>
+</div>
+{difPorc!==null&&(<div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:12,paddingBottom:12,borderBottom:"1px solid "+C.border}}>
+<span style={{color:C.text2,fontSize:11}}>vs período anterior ({antDesde.slice(5)}→{antHasta.slice(5)})</span>
+<span style={{color:Number(difPorc)>=0?C.grn3:C.err,fontWeight:800,fontSize:14}}>{Number(difPorc)>=0?"+":""}{difPorc}%</span>
+</div>)}
+<div style={{display:"flex",gap:8,marginTop:4}}>
+<div style={{flex:1,background:C.bg2,borderRadius:10,padding:"10px 12px",textAlign:"center"}}>
+<div style={{color:C.text2,fontSize:10,fontWeight:700,marginBottom:2}}>UNIDADES</div>
+<div style={{color:C.text,fontWeight:900,fontSize:20}}>{totalUndsPer}</div>
+</div>
+<div style={{flex:1,background:"#052e16",borderRadius:10,padding:"10px 12px",textAlign:"center",border:"1px solid "+C.grn2}}>
+<div style={{color:C.grn3,fontSize:10,fontWeight:700,marginBottom:2}}>COBRADO</div>
+<div style={{color:C.grn3,fontWeight:900,fontSize:16}}>{fmt(totalCobradoPer)}</div>
+</div>
+<div style={{flex:1,background:"#1c0505",borderRadius:10,padding:"10px 12px",textAlign:"center",border:"1px solid #991b1b"}}>
+<div style={{color:C.err,fontSize:10,fontWeight:700,marginBottom:2}}>PENDIENTE</div>
+<div style={{color:C.err,fontWeight:900,fontSize:16}}>{fmt(totalDeudaPer)}</div>
+</div>
+</div>
+</div>
+{/* por producto */}
+{byPr.length>0&&(<div style={{background:C.card,borderRadius:13,padding:16,marginBottom:12,border:"1px solid "+C.border}}>
+<div style={{fontWeight:700,color:C.text,marginBottom:12,fontSize:14}}>📦 Por producto</div>
+{byPr.map(p=>{
+const pct=totalVentasPer>0?(p.ing/totalVentasPer*100).toFixed(0):0;
+return(<div key={p.id} style={{marginBottom:14}}>
+<div style={{display:"flex",justifyContent:"space-between",marginBottom:3,alignItems:"flex-start"}}>
+<span style={{color:C.text,fontSize:13,fontWeight:600,flex:1,marginRight:8}}>{p.name}</span>
+<div style={{textAlign:"right",flexShrink:0}}>
+<div style={{color:C.grn3,fontWeight:800,fontSize:14}}>{fmt(p.ing)}</div>
+<div style={{color:C.text2,fontSize:11}}>{p.uds} unid · {pct}%</div>
+</div>
+</div>
+<div style={{background:C.bg2,borderRadius:99,height:7}}>
+<div style={{height:"100%",background:"linear-gradient(90deg,"+C.grn2+","+C.acc3+")",width:pct+"%",borderRadius:99,transition:"width .3s"}}/>
+</div>
+</div>);
+})}
+</div>)}
+{/* simulador de precio */}
+<div style={{background:"#1c1003",borderRadius:13,padding:16,marginBottom:12,border:"1px solid #854d0e"}}>
+<div style={{fontWeight:700,color:C.warn,marginBottom:10,fontSize:14}}>💡 Simulador de aumento</div>
+<div style={{color:C.text2,fontSize:12,marginBottom:10}}>Si aumentas los precios X%, ¿cuánto más hubieras ganado en este período?</div>
+{byPr.map(p=>{
+const pr=productos.find(x=>x.id===p.id);
+return(<div key={p.id} style={{marginBottom:8,background:C.bg2,borderRadius:10,padding:"10px 12px"}}>
+<div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:4}}>
+<span style={{color:C.text,fontSize:13,fontWeight:600}}>{p.name}</span>
+<span style={{color:C.text2,fontSize:11}}>Precio actual: {fmt(pr?.price||0)}</span>
+</div>
+<div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
+{[5,10,15,20].map(aum=>{
+const extra=p.ing*(aum/100);
+return(<span key={aum} style={{background:"#1c1003",border:"1px solid #854d0e",borderRadius:8,padding:"4px 8px",fontSize:11,color:C.warn,fontWeight:700}}>+{aum}% → +{fmt(extra)}</span>);
+})}
+</div>
+</div>);
+})}
+</div>
+{/* top clientes */}
+{topC.length>0&&(<div style={{background:C.card,borderRadius:13,padding:16,marginBottom:12,border:"1px solid "+C.border}}>
+<div style={{fontWeight:700,color:C.text,marginBottom:11,fontSize:14}}>🏆 Mejores clientes</div>
+{topC.map((c,i)=>(<div key={c.id} style={{display:"flex",alignItems:"center",gap:10,padding:"9px 0",borderBottom:"1px solid "+C.border}}>
+<div style={{width:26,height:26,borderRadius:"50%",flexShrink:0,background:i===0?"#b45309":i===1?"#6b7280":i===2?"#92400e":C.bg3,display:"flex",alignItems:"center",justifyContent:"center",color:"#fff",fontWeight:900,fontSize:11}}>{i+1}</div>
+<div style={{flex:1,minWidth:0}}><div style={{color:C.text,fontWeight:600,fontSize:13,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{c.nombre}</div><div style={{color:C.text2,fontSize:11}}>{c.n} pedidos</div></div>
+<div style={{color:C.acc3,fontWeight:700,flexShrink:0}}>{fmt(c.tot)}</div>
+</div>))}
+</div>)}
+{/* bidones en calle */}
+<div style={{background:"#1c1003",border:"1px solid #854d0e",borderRadius:13,padding:16}}>
+<div style={{fontWeight:700,color:C.warn,marginBottom:4,fontSize:14}}>🫙 Bidones en calle</div>
+<div style={{fontSize:32,fontWeight:900,color:C.warn}}>{totalBidones}</div>
+<div style={{color:C.text2,fontSize:11,marginTop:2}}>Envases retornables pendientes de recuperar</div>
+</div>
 </div>);}
 return null;}
 
