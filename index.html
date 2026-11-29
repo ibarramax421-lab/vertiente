@@ -874,6 +874,7 @@ function primerDiaMes2(y,m){return y+"-"+("0"+m).slice(-2)+"-01";}
 const [statsCustomDesde,setStatsCustomDesde]=useState(primerDiaMes2(anoActual2,mesActual2));
 const [statsCustomHasta,setStatsCustomHasta]=useState(today());
 const [statsAumCustom,setStatsAumCustom]=useState("");
+const [statsPrecioCustom,setStatsPrecioCustom]=useState({});
 const EC={nombre:"",telefono:"",email:"",direccion:"",ciudad:"Colon",provincia:"Buenos Aires",pais:"Argentina",zona:"Z1",notas:"",lat:null,lng:null};
 const [fC,setFC]=useState(EC);
 const [fP,setFP]=useState({clienteId:"",productoId:"",cantidad:1,repId:"",fecha:today(),estado:"pendiente"});
@@ -1305,6 +1306,31 @@ return(<div key={p.id} style={{marginBottom:8,background:C.bg2,borderRadius:10,p
 <span style={{color:C.grn3,fontSize:13,fontWeight:800}}>{fmt(Math.round((pr?.price||0)*(1+aumCustom/100)))}</span>
 </div>
 </div>)}
+{(()=>{
+const precioNew=Number(statsPrecioCustom[p.id])||0;
+const precioAct=pr?.price||0;
+if(precioNew>0&&precioAct>0){
+const pct=((precioNew-precioAct)/precioAct*100).toFixed(1);
+const extra=(precioNew-precioAct)*p.uds;
+const color=precioNew>=precioAct?C.grn3:C.err;
+const signo=precioNew>=precioAct?"+":"";
+return(<div style={{background:precioNew>=precioAct?"#0c2a1a":"#1c0505",border:"1px solid "+(precioNew>=precioAct?C.grn2:"#991b1b"),borderRadius:8,padding:"8px 10px",marginBottom:6}}>
+<div style={{display:"flex",justifyContent:"space-between",marginBottom:4}}>
+<span style={{color,fontSize:12,fontWeight:700}}>{signo}{pct}% de variación</span>
+<span style={{color,fontSize:13,fontWeight:900}}>{signo}{fmt(Math.abs(extra))}</span>
+</div>
+<div style={{display:"flex",justifyContent:"space-between"}}>
+<span style={{color:C.text2,fontSize:11}}>Precio actual → nuevo</span>
+<span style={{color,fontSize:12,fontWeight:700}}>{fmt(precioAct)} → {fmt(precioNew)}</span>
+</div>
+</div>);
+}
+return null;
+})()}
+<div style={{display:"flex",alignItems:"center",gap:6,marginBottom:6}}>
+<span style={{color:C.text2,fontSize:11,flexShrink:0}}>Probar precio:</span>
+<input type="number" min={0} style={{...S.inp,padding:"5px 8px",fontSize:13,flex:1}} placeholder={fmt(pr?.price||0)} value={statsPrecioCustom[p.id]||""} onChange={e=>setStatsPrecioCustom(prev=>({...prev,[p.id]:e.target.value}))}/>
+</div>
 <div style={{display:"flex",gap:5,flexWrap:"wrap"}}>
 {[2,3,5,10,15,20].map(aum=>{
 const extra=p.ing*(aum/100);
