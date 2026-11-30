@@ -373,8 +373,8 @@ function PantallaClientes({clientes,productos,pedidos,cobros,preciosEspeciales,r
 const [busqueda,setBusqueda]=useState("");
 const [filtroZona,setFiltroZona]=useState("todas");
 const [clienteVer,setClienteVer]=useState(null);
-const cf=useMemo(()=>[...clientes].filter(c=>(filtroZona==="todas"||c.zona===filtroZona)&&(!busqueda||c.nombre.toLowerCase().includes(busqueda.toLowerCase()))&&(!modoDifusion||(c.activo!==false&&c.telefono))).sort((a,b)=>a.nombre.localeCompare(b.nombre)),[clientes,filtroZona,busqueda,modoDifusion]);
 const [modoDifusion,setModoDifusion]=useState(false);
+const cf=useMemo(()=>[...clientes].filter(c=>(filtroZona==="todas"||c.zona===filtroZona)&&(!busqueda||c.nombre.toLowerCase().includes(busqueda.toLowerCase()))&&(!modoDifusion||(c.activo!==false&&c.telefono))).sort((a,b)=>a.nombre.localeCompare(b.nombre)),[clientes,filtroZona,busqueda,modoDifusion]);
 const [difusionFecha,setDifusionFecha]=useState(today());
 const [confirmados,setConfirmados]=useState([]);
 useEffect(()=>{
