@@ -785,9 +785,10 @@ async function guardar(){
 if(!name.trim()||!price)return;
 setGuardando(true);setMsg("");
 try{
-const datos={name,price:Number(price),existencia:Number(existencia)||0,tipo_envase:tipoEnvase,foto_url:fotoUrl||null};
+const precioLimpio=Number(String(price).replace(/\./g,"").replace(/,/g,"."));
+const datos={name,price:precioLimpio,existencia:Number(existencia)||0,tipo_envase:tipoEnvase,foto_url:fotoUrl||null};
 if(esNuevo){const{error}=await sb.from("productos").insert(datos);if(error)throw error;}
-else{const{error}=await sb.from("productos").update(datos).eq("id",Number(producto.id));if(error)throw error;const{data:check}=await sb.from("productos").select("price").eq("id",Number(producto.id)).single();if(!check||Number(check.price)!==Number(price)){setMsg("⚠️ No se guardó. Precio en BD: "+(check?.price||"?")+" | ID usado: "+Number(producto.id));setGuardando(false);return;}}
+else{const res=await sb.from("productos").update(datos).eq("id",Number(producto.id));const{data:check}=await sb.from("productos").select("price").eq("id",Number(producto.id)).single();if(!check||Number(check.price)!==precioLimpio){setMsg("⚠️ No se guardó. BD: "+(check?.price||"?")+" | Enviado: "+precioLimpio+" | Status: "+res.status+" | Error: "+(res.error?.message||"ninguno"));setGuardando(false);return;}}
 onGuardado&&onGuardado();
 onCerrar();
 }catch(e){setMsg("Error: "+e.message);}
