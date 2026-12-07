@@ -787,7 +787,7 @@ setGuardando(true);setMsg("");
 try{
 const datos={name,price:Number(price),existencia:Number(existencia)||0,tipo_envase:tipoEnvase,foto_url:fotoUrl||null};
 if(esNuevo){const{error}=await sb.from("productos").insert(datos);if(error)throw error;}
-else{const{data:upData,error}=await sb.from("productos").update(datos).eq("id",producto.id).select();if(error)throw error;if(!upData||upData.length===0){setMsg("⚠️ Supabase no actualizó ningún registro. ID: "+producto.id);setGuardando(false);return;}}
+else{const{data:upData,error}=await sb.from("productos").update(datos).eq("id",Number(producto.id)).select();if(error)throw error;if(!upData||upData.length===0){setMsg("⚠️ Supabase no actualizó ningún registro. ID: "+producto.id);setGuardando(false);return;}}
 onGuardado&&onGuardado();
 onCerrar();
 }catch(e){setMsg("Error: "+e.message);}
