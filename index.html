@@ -971,7 +971,7 @@ const clienteAct=clientes.find(x=>x.id===clienteHistorial.id)||clienteHistorial;
 return <DetalleCliente c={clienteAct} productos={productos} cobros={cobros} pedidos={pedidos} preciosEspeciales={preciosEspeciales} repId={repartidores[0]?.id} onActualizar={()=>cargarDatos(true)} puedeEditar={true} onEditar={()=>{setEditC(clienteAct);setClienteHistorial(null);}} onCerrar={()=>setClienteHistorial(null)}/>;
 }
 if(tab==="mapa")return renderMapa();
-if(tab==="clientes")return(<PantallaClientes clientes={clientes} productos={productos} pedidos={pedidos} cobros={cobros} preciosEspeciales={preciosEspeciales} repId={null} onActualizar={cargarDatos} puedeEditar={true} onEditar={(c)=>{openEditar(c);setTab("clientes");}} onNuevoCliente={openNuevo}/>);
+if(tab==="clientes")return(<PantallaClientes clientes={clientes} productos={productos} pedidos={pedidos} cobros={cobros} preciosEspeciales={preciosEspeciales} repId={null} onActualizar={()=>cargarDatos(true)} puedeEditar={true} onEditar={(c)=>{openEditar(c);setTab("clientes");}} onNuevoCliente={openNuevo}/>);
 if(tab==="reporte"){
 const cobrosReporte=cobros.filter(c=>c.fecha===fechaReporte);
 const totalEfectivo=cobrosReporte.filter(c=>(c.metodoPago||c.metodopago)==="Efectivo").reduce((a,c)=>a+c.monto,0);
