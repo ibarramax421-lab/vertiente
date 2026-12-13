@@ -48,6 +48,10 @@ const [cobrosClienteLocal,setCobrosClienteLocal]=useState([...cobros].filter(x=>
 const cobrosCliente=cobrosClienteLocal;
 const [saldoLocal,setSaldoLocal]=useState(c.saldo||0);
 const [contactosCliente,setContactosCliente]=useState([]);
+const [recibo,setRecibo]=useState(null);
+const [constancias,setConstancias]=useState([]);
+useEffect(()=>{sb.from("constancias").select("*").eq("clienteid",c.id).order("id",{ascending:false}).then(r=>{if(r.data)setConstancias(r.data);});},[c.id]);
+useEffect(()=>{sb.rpc("saldo_cliente",{p_clienteid:c.id}).then(r=>{if(r.error||r.data==null)return;const real=-(Number(r.data)||0);setSaldoLocal(real);if(real!==(c.saldo||0)){sb.from("clientes").update({saldo:real}).eq("id",c.id).then(()=>{onActualizar&&onActualizar();});}});},[c.id]);
 const [loadingContactos,setLoadingContactos]=useState(false);
 useEffect(()=>{sb.from("contactos").select("*").eq("clienteid",c.id).order("id",{ascending:false}).then(r=>{if(r.data)setContactosCliente(r.data);});},[c.id]);
 const [movsCliente,setMovsCliente]=useState([]);
@@ -105,6 +109,7 @@ await sb.from("cobros").insert({clienteid:c.id,monto:montoEfectivo,metodopago:me
 const{data:saldoData}=await sb.rpc("saldo_cliente",{p_clienteid:c.id});
 updateCliente.saldo=-(saldoData||0);
 await sb.from("clientes").update(updateCliente).eq("id",c.id);
+if(deudaNueva>0){setRecibo({items:carrito.map(i=>({n:i.nombre,q:i.cantidad,t:i.total})),total:totalGeneral,pagado:montoEfectivo,debe:deudaNueva,saldo:Math.abs(updateCliente.saldo),hora});}else{setRecibo(null);}
 setMsg("Venta registrada!");setCant("");setDevBid("");setMontoPagado("");setCarrito([]);setVentaNotas("");
 onActualizar&&onActualizar();
 }catch(e){setMsg("Error: "+e.message);}
@@ -154,6 +159,8 @@ return(<div style={{minHeight:"100vh",background:C.bg,maxWidth:"100vw",overflowX
 {TABS.map(t=>(<button key={t.id} onClick={()=>setTabActual(t.id)} style={{flexShrink:0,padding:"11px 14px",borderRadius:10,border:"1px solid "+(tabActual===t.id?C.border2:C.border),background:tabActual===t.id?C.bg3:C.bg2,color:tabActual===t.id?C.acc3:C.text2,cursor:"pointer",fontWeight:700,fontSize:14}}>{t.label}</button>))}
 </div>
 {msg&&<div style={{background:msg.startsWith("Error")?"#1c0505":"#052e16",border:"1px solid "+(msg.startsWith("Error")?"#991b1b":C.grn2),borderRadius:10,padding:"10px 14px",marginBottom:14,color:msg.startsWith("Error")?C.err:C.grn3,fontWeight:700,fontSize:13,textAlign:"center"}}>{msg}</div>}
+{recibo&&(()=>{const f=today().split("-").reverse().join("/");const L=recibo.items.map(x=>"- "+x.q+"x "+x.n+" ("+fmt(x.t)+")").join("\n");const txt="*Vertiente Natural* - Constancia de entrega\n\nCliente: "+c.nombre+"\nFecha: "+f+" "+recibo.hora+"\n\nEntregado:\n"+L+"\n\nTotal: "+fmt(recibo.total)+"\nPagado: "+fmt(recibo.pagado)+"\n*PENDIENTE DE PAGO: "+fmt(recibo.debe)+"*\nSaldo total adeudado: "+fmt(recibo.saldo)+"\n\nConfirmamos que recibiste el producto en la fecha indicada. Ante cualquier duda respondé este mensaje. Gracias!";const tel=(c.telefono||"").replace(/\D/g,"").replace(/^0/,"");const url=(tel?"https://wa.me/549"+tel:"https://wa.me/")+"?text="+encodeURIComponent(txt);return(<div style={{background:"#1c1003",border:"1px solid #854d0e",borderRadius:10,padding:"12px 14px",marginBottom:14}}><div style={{color:C.warn,fontWeight:700,fontSize:13,marginBottom:8}}>Quedó {fmt(recibo.debe)} sin pagar. Mandale la constancia:</div><a href={url} target="_blank" rel="noopener" onClick={()=>{sb.from("constancias").insert({clienteid:c.id,fecha:today(),hora:recibo.hora,pendiente:recibo.debe,saldo_total:recibo.saldo,mensaje:txt}).select().single().then(r=>{if(r.data)setConstancias(pv=>[r.data,...pv]);});}} style={{display:"block",textAlign:"center",background:"#25D366",color:"#fff",borderRadius:10,padding:"12px",fontWeight:800,fontSize:14,textDecoration:"none"}}>Enviar constancia por WhatsApp</a><button onClick={()=>setRecibo(null)} style={{marginTop:8,width:"100%",background:"none",border:"1px solid "+C.border,color:C.text2,borderRadius:8,padding:"8px",cursor:"pointer",fontSize:12}}>Cerrar</button></div>);})()}
+{constancias.length>0&&<div style={{background:C.bg2,border:"1px solid "+C.border,borderRadius:10,padding:"10px 14px",marginBottom:14}}><div style={{fontSize:11,color:C.acc3,fontWeight:700,marginBottom:6}}>CONSTANCIAS ENVIADAS ({constancias.length})</div>{constancias.slice(0,5).map(k=><div key={k.id} style={{display:"flex",justifyContent:"space-between",fontSize:12,color:C.text3,padding:"3px 0"}}><span>{String(k.fecha).split("-").reverse().join("/")} {k.hora||""}</span><span style={{color:C.warn,fontWeight:700}}>Pendiente {fmt(k.pendiente)}</span></div>)}</div>}
 {tabActual==="venta"&&(<div>
 <div style={{display:"flex",gap:8,marginBottom:14}}>
 <button onClick={async()=>{
@@ -1135,6 +1142,7 @@ return(<div key={co.id} style={{display:"flex",justifyContent:"space-between",al
 </div>);
 })}
 </div>
+<button onClick={async()=>{if(!window.confirm("Recalcular el saldo de todos los clientes?"))return;let cambios=[];for(const cl of clientes){const r=await sb.rpc("saldo_cliente",{p_clienteid:cl.id});if(r.error||r.data==null)continue;const real=-(Number(r.data)||0);if(real!==(cl.saldo||0)){await sb.from("clientes").update({saldo:real}).eq("id",cl.id);cambios.push(cl.nombre);}}await cargarDatos(true);window.alert(cambios.length?("Corregidos "+cambios.length+": "+cambios.join(", ")):"Todos los saldos ya estaban bien");}} style={{...S.btn,marginBottom:12,marginTop:0}}>Recalcular saldos de todos</button>
 <div style={{background:C.card,borderRadius:13,padding:16,border:"1px solid #991b1b"}}><div style={{fontWeight:700,color:C.err,marginBottom:10,fontSize:14}}>Deudores ({deudores.length})</div>{deudores.length===0?<div style={{color:C.text2,fontSize:13}}>Sin deudores</div>:deudores.map((c,i)=>(<div key={c.id} style={{display:"flex",alignItems:"center",gap:10,padding:"9px 0",borderBottom:"1px solid "+C.border}}><div style={{width:26,height:26,borderRadius:"50%",flexShrink:0,background:i===0?"#991b1b":i===1?"#7f1d1d":"#1c0505",display:"flex",alignItems:"center",justifyContent:"center",color:C.err,fontWeight:900,fontSize:11}}>{i+1}</div><div style={{flex:1}}><div style={{color:C.text,fontWeight:600,fontSize:13}}>{c.nombre}</div><div style={{color:C.text2,fontSize:11}}>{c.telefono} - {c.zona}</div></div><div style={{color:C.err,fontWeight:800,fontSize:16}}>{fmt(Math.abs(c.saldo))}</div></div>))}</div>
 </div>);}
 if(tab==="cierre"){
