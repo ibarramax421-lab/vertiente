@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -64,13 +63,17 @@ const cantidades={};
 const NUMEROS=["5492473506895","5492473411061"];
 const params=new URLSearchParams(window.location.search);
 const CLIENT_ID=params.get("cid")?Number(params.get("cid")):null;
+function hoyLocal(){const d=new Date();return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2);}
+const FECHA_LINK=params.get("f");
+function fechaEntrega(){const h=hoyLocal();if(FECHA_LINK&&/^\d{4}-\d{2}-\d{2}$/.test(FECHA_LINK)&&FECHA_LINK>=h)return FECHA_LINK;return h;}
+let CLIENTE_OK=null;
 
 async function cargar(){
 if(CLIENT_ID){
 try{
 const rc=await fetch(SUPA_URL+"/rest/v1/clientes?select=nombre&id=eq."+CLIENT_ID,{headers:{"apikey":SUPA_KEY,"Authorization":"Bearer "+SUPA_KEY}});
 const clData=await rc.json();
-if(clData&&clData[0]){document.getElementById("nombre").value=clData[0].nombre;document.getElementById("nombre").disabled=true;}
+if(clData&&clData[0]){CLIENTE_OK=CLIENT_ID;document.getElementById("nombre").value=clData[0].nombre;document.getElementById("nombre").disabled=true;}
 }catch(e){}
 }
 const r=await fetch(SUPA_URL+"/rest/v1/productos?select=*&order=id",{headers:{"apikey":SUPA_KEY,"Authorization":"Bearer "+SUPA_KEY}});
@@ -113,17 +116,21 @@ document.getElementById("resumen-items").innerHTML=items.map(p=>`<div class="res
 document.getElementById("resumen-total").textContent=fmt(total);
 }
 
+function normalizar(t){return String(t||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim();}
 async function buscarClientePorNombre(nombre){
 try{
-// Busca coincidencia exacta primero (case-insensitive usando ilike)
-const nombreEnc=encodeURIComponent(nombre);
-const r=await fetch(SUPA_URL+"/rest/v1/clientes?select=id,nombre&nombre=ilike."+nombreEnc,{headers:{"apikey":SUPA_KEY,"Authorization":"Bearer "+SUPA_KEY}});
+const r=await fetch(SUPA_URL+"/rest/v1/clientes?select=id,nombre,activo",{headers:{"apikey":SUPA_KEY,"Authorization":"Bearer "+SUPA_KEY}});
 const data=await r.json();
-if(data&&data.length>0)return data[0].id;
-// Si no encuentra exacto, busca con % para coincidencia parcial
-const r2=await fetch(SUPA_URL+"/rest/v1/clientes?select=id,nombre&nombre=ilike.%25"+nombreEnc+"%25",{headers:{"apikey":SUPA_KEY,"Authorization":"Bearer "+SUPA_KEY}});
-const data2=await r2.json();
-if(data2&&data2.length>0)return data2[0].id;
+if(!Array.isArray(data))return null;
+const activos=data.filter(c=>c.activo!==false);
+const n=normalizar(nombre);
+if(!n)return null;
+const exactos=activos.filter(c=>normalizar(c.nombre)===n);
+if(exactos.length===1)return exactos[0].id;
+if(exactos.length>1)return null;
+const palabras=n.split(" ").filter(p=>p.length>1);
+const parecidos=activos.filter(c=>{const cn=normalizar(c.nombre);return palabras.length>0&&palabras.every(p=>cn.split(" ").includes(p));});
+if(parecidos.length===1)return parecidos[0].id;
 }catch(e){console.log("Error buscando cliente",e);}
 return null;
 }
@@ -143,10 +150,10 @@ if(!nombre){alert("Por favor escribí tu nombre");document.getElementById("nombr
 const items=window._productos.filter(p=>cantidades[p.id]>0);
 if(items.length===0){alert("Seleccioná al menos un producto");return;}
 const total=items.reduce((a,p)=>a+p.price*cantidades[p.id],0);
-const hoy=new Date().toISOString().slice(0,10);
+const hoy=fechaEntrega();
 
 // Determinar clienteId: del URL o buscando por nombre
-let clienteId=CLIENT_ID;
+let clienteId=CLIENTE_OK;
 if(!clienteId){
 clienteId=await buscarClientePorNombre(nombre);
 }
