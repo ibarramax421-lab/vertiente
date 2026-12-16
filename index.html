@@ -515,6 +515,7 @@ return <div ref={ref} style={{position:"absolute",inset:0}}/>;}
 function EnVivo({clientes,productos,repartidores,onAbrirCliente}){
 const hoy=today();
 const [ped,setPed]=useState([]);const [cob,setCob]=useState([]);const [con,setCon]=useState([]);const [act,setAct]=useState([]);const [rec,setRec]=useState([]);const [ubi,setUbi]=useState([]);
+const [conf,setConf]=useState([]);const [cat,setCat]=useState([]);
 const [ultima,setUltima]=useState(null);
 const cargar=useCallback(async()=>{
 try{
@@ -525,6 +526,8 @@ sb.from("contactos").select("*").eq("fecha",hoy),
 sb.from("actividad_rep").select("*").eq("fecha",hoy),
 sb.from("recorrido").select("*").eq("fecha",hoy).order("created_at",{ascending:true}),
 sb.from("ubicaciones").select("*")]);
+const [g,h]=await Promise.all([sb.from("confirmaciones").select("*").eq("fecha",hoy),sb.from("pedidos_catalogo").select("*").eq("fecha",hoy)]);
+if(g.data)setConf(g.data);if(h.data)setCat(h.data);
 if(a.data)setPed(a.data);if(b.data)setCob(b.data);if(c.data)setCon(c.data);if(d.data)setAct(d.data);if(e.data)setRec(e.data);if(f.data)setUbi(f.data);
 setUltima(new Date());
 }catch(err){}
@@ -532,7 +535,7 @@ setUltima(new Date());
 useEffect(()=>{
 cargar();
 let ch=sb.channel("envivo");
-["pedidos","cobros","contactos","actividad_rep","ubicaciones"].forEach(t=>{ch=ch.on("postgres_changes",{event:"*",schema:"public",table:t},()=>cargar());});
+["pedidos","cobros","contactos","actividad_rep","ubicaciones","confirmaciones","pedidos_catalogo"].forEach(t=>{ch=ch.on("postgres_changes",{event:"*",schema:"public",table:t},()=>cargar());});
 ch.subscribe();
 const iv=setInterval(cargar,20000);
 return()=>{sb.removeChannel(ch);clearInterval(iv);};
@@ -549,6 +552,9 @@ con.forEach(c=>items.push({k:"a"+c.id,tipo:"aviso",hora:hm(c.hora,c.created_at),
 act.forEach(a=>items.push({k:"r"+a.id,tipo:"ruta",hora:hm(a.hora,a.created_at),txt:a.accion}));
 items.sort((a,b)=>(b.hora||"").localeCompare(a.hora||""));
 const visitados=new Set(ent.map(p=>p.clienteId)).size;
+const idsConf=[...new Set(conf.map(x=>Number(x.clienteid)).concat(cat.map(x=>Number(x.clienteid))).filter(Boolean))];
+const confirmados=idsConf.map(id=>{const cl=cliDe(id);const its=cat.filter(x=>Number(x.clienteid)===id);const entregado=ent.some(p=>p.clienteId===id);return{id,cl,nombre:cl?cl.nombre:(its[0]&&its[0].nombre_cliente)||"Cliente",txt:its.map(x=>x.cantidad+"x "+((productos.find(p=>p.id===Number(x.productoid))||{}).name||"")).join(", "),total:its.reduce((a,x)=>a+(Number(x.total)||0),0),entregado};}).sort((a,b)=>(a.entregado-b.entregado)||a.nombre.localeCompare(b.nombre));
+const confPend=confirmados.filter(x=>!x.entregado).length;
 const unidades=ent.reduce((a,p)=>a+(p.cantidad||0),0);
 const cobrado=cob.reduce((a,c)=>a+(Number(c.monto)||0),0);
 const sinCobrar=ent.filter(p=>!p.pagado).reduce((a,p)=>a+(p.total||0),0);
@@ -573,7 +579,20 @@ return(<div style={{padding:"14px 24px 20px",display:"flex",flexDirection:"colum
 </div>
 <div style={{flex:1,minHeight:0,display:"flex",gap:14}}>
 <div style={{flex:1,minWidth:0,position:"relative",borderRadius:12,overflow:"hidden",border:"1px solid "+C.border}}><MapaEnVivo clientes={clientes} ped={ped} rec={rec} ubi={ubi} repartidores={repartidores}/></div>
-<div style={{width:430,flexShrink:0,overflowY:"auto",border:"1px solid "+C.border,borderRadius:12,background:C.bg2}}>
+<div style={{width:430,flexShrink:0,display:"flex",flexDirection:"column",gap:12,minHeight:0}}>
+<div style={{flexShrink:0,maxHeight:"45%",overflowY:"auto",border:"1px solid "+C.grn2,borderRadius:12,background:C.bg2}}>
+<div style={{padding:"12px 14px",fontWeight:800,color:C.grn3,fontSize:14,borderBottom:"1px solid "+C.border,position:"sticky",top:0,background:C.bg2,zIndex:1}}>Pedidos confirmados ({confirmados.length}){confirmados.length>0&&<span style={{fontWeight:600,fontSize:12,color:C.text2}}> · {confPend} por entregar · {confirmados.length-confPend} entregados</span>}</div>
+{confirmados.length===0&&<div style={{padding:16,textAlign:"center",color:C.text2,fontSize:13}}>Nadie confirmó pedido para hoy todavía.</div>}
+{confirmados.map(x=>(<div key={x.id} style={{padding:"9px 14px",borderBottom:"1px solid "+C.border,display:"flex",gap:10,alignItems:"flex-start",opacity:x.entregado?.6:1}}>
+<div style={{flex:1,minWidth:0}}>
+<div onClick={()=>x.cl&&onAbrirCliente&&onAbrirCliente(x.cl)} style={{color:C.acc3,fontWeight:700,fontSize:14,cursor:x.cl?"pointer":"default",textDecoration:x.entregado?"line-through":"underline"}}>{x.nombre}</div>
+{x.cl&&<div style={{color:C.text2,fontSize:11}}>{x.cl.zona} · {x.cl.direccion}</div>}
+{x.txt&&<div style={{color:C.text3,fontSize:12,marginTop:2}}>{x.txt}{x.total>0?" · "+fmt(x.total):""}</div>}
+</div>
+<span style={{flexShrink:0,fontSize:10,fontWeight:800,borderRadius:4,padding:"2px 6px",color:x.entregado?C.grn3:C.warn,background:x.entregado?"#052e16":"#1c1003"}}>{x.entregado?"✓ ENTREGADO":"POR ENTREGAR"}</span>
+</div>))}
+</div>
+<div style={{flex:1,minHeight:0,overflowY:"auto",border:"1px solid "+C.border,borderRadius:12,background:C.bg2}}>
 <div style={{padding:"12px 14px",fontWeight:800,color:C.text,fontSize:14,borderBottom:"1px solid "+C.border,position:"sticky",top:0,background:C.bg2,zIndex:1}}>Movimientos de hoy ({items.length})</div>
 {items.length===0&&<div style={{padding:24,textAlign:"center",color:C.text2,fontSize:13}}>Todavía no hay movimientos hoy.</div>}
 {items.map(it=>{const cl=it.cid?cliDe(it.cid):null;let e=estilo[it.tipo];if(it.tipo==="entrega")e={tag:it.pagado?"ENTREGA · PAGÓ":"ENTREGA · DEBE",col:it.pagado?C.grn3:C.warn,bg:it.pagado?"#052e16":"#1c1003"};return(<div key={it.k} style={{padding:"10px 14px",borderBottom:"1px solid "+C.border,display:"flex",gap:10}}>
@@ -586,6 +605,7 @@ return(<div style={{padding:"14px 24px 20px",display:"flex",flexDirection:"colum
 </div>
 {it.monto!=null&&<div style={{flexShrink:0,fontWeight:800,fontSize:14,color:it.tipo==="cobro"?C.acc3:it.pagado?C.grn3:C.warn}}>{fmt(it.monto)}</div>}
 </div>);})}
+</div>
 </div>
 </div>
 </div>);}
