@@ -31,6 +31,14 @@ var m={1:"bidones20",2:"bidones12",3:"sifones",4:"bidones12up"};
 return m[Number(productoId)]||null;}
 
 function useIsDesktop(){const q=()=>window.innerWidth>=1024;const [d,setD]=useState(q());useEffect(()=>{const f=()=>setD(q());window.addEventListener("resize",f);return()=>window.removeEventListener("resize",f);},[]);return d;}
+function calcPendAnt(confAnt,catAnt,pedidos,idsHoy){
+const por={};
+const add=(id,f)=>{if(!id)return;if(!por[id])por[id]={id,fecha:f,items:[]};else if(f<por[id].fecha)por[id].fecha=f;};
+(confAnt||[]).forEach(x=>add(Number(x.clienteid),x.fecha));
+(catAnt||[]).forEach(x=>{const id=Number(x.clienteid);add(id,x.fecha);if(por[id])por[id].items.push(x);});
+return Object.values(por).filter(x=>!(idsHoy||[]).includes(x.id)&&!pedidos.some(p=>p.clienteId===x.id&&p.estado==="entregado"&&p.fecha>=x.fecha)).sort((a,b)=>a.fecha.localeCompare(b.fecha));
+}
+function etiquetaFecha(f){if(f===addDays(today(),-1))return "ayer";return String(f).slice(8,10)+"/"+String(f).slice(5,7);}
 function distM(a,b,c,d){const R=6371000,dL=(c-a)*Math.PI/180,dG=(d-b)*Math.PI/180,x=Math.sin(dL/2)**2+Math.cos(a*Math.PI/180)*Math.cos(c*Math.PI/180)*Math.sin(dG/2)**2;return R*2*Math.atan2(Math.sqrt(x),Math.sqrt(1-x));}
 function calcKm(puntos){let km=0;for(let i=1;i<puntos.length;i++){km+=distM(puntos[i-1].lat,puntos[i-1].lng,puntos[i].lat,puntos[i].lng);}return(km/1000).toFixed(1);}
 const C={bg:"#030d1a",bg2:"#031a0f",bg3:"#042d1a",card:"#063d22",border:"#1a5c3a",border2:"#00d4ff",acc:"#00d4ff",acc2:"#00b8e6",acc3:"#7eeeff",grn:"#22c55e",grn2:"#16a34a",grn3:"#4ade80",text:"#e0f0ff",text2:"#6aaddf",text3:"#a8d4f0",warn:"#fbbf24",err:"#f87171",info:"#34d399"};
@@ -512,7 +520,7 @@ if(!centrado.current&&(camion||primero)){map.current.setView(camion||primero,15)
 },[clientes,ped,rec,ubi,repartidores]);
 return <div ref={ref} style={{position:"absolute",inset:0}}/>;}
 
-function EnVivo({clientes,productos,repartidores,onAbrirCliente}){
+function EnVivo({clientes,productos,repartidores,pendAnt,onQuitarPendiente,onAbrirCliente}){
 const hoy=today();
 const [ped,setPed]=useState([]);const [cob,setCob]=useState([]);const [con,setCon]=useState([]);const [act,setAct]=useState([]);const [rec,setRec]=useState([]);const [ubi,setUbi]=useState([]);
 const [conf,setConf]=useState([]);const [cat,setCat]=useState([]);
@@ -583,6 +591,18 @@ return(<div style={{padding:"14px 24px 20px",display:"flex",flexDirection:"colum
 <div style={{flexShrink:0,maxHeight:"45%",overflowY:"auto",border:"1px solid "+C.grn2,borderRadius:12,background:C.bg2}}>
 <div style={{padding:"12px 14px",fontWeight:800,color:C.grn3,fontSize:14,borderBottom:"1px solid "+C.border,position:"sticky",top:0,background:C.bg2,zIndex:1}}>Pedidos confirmados ({confirmados.length}){confirmados.length>0&&<span style={{fontWeight:600,fontSize:12,color:C.text2}}> · {confPend} por entregar · {confirmados.length-confPend} entregados</span>}</div>
 {confirmados.length===0&&<div style={{padding:16,textAlign:"center",color:C.text2,fontSize:13}}>Nadie confirmó pedido para hoy todavía.</div>}
+{(pendAnt||[]).length>0&&<div style={{padding:"8px 14px",fontWeight:800,color:C.warn,fontSize:12,background:"#1c1003",borderBottom:"1px solid "+C.border}}>⏰ De días anteriores, sin entregar ({pendAnt.length})</div>}
+{(pendAnt||[]).map(x=>{const cl=cliDe(x.id);const txt=x.items.map(p=>p.cantidad+"x "+((productos.find(z=>z.id===Number(p.productoid))||{}).name||"")).join(", ");const tot=x.items.reduce((a,p)=>a+(Number(p.total)||0),0);return(<div key={"ant"+x.id} style={{padding:"9px 14px",borderBottom:"1px solid "+C.border,display:"flex",gap:10,alignItems:"flex-start"}}>
+<div style={{flex:1,minWidth:0}}>
+<div onClick={()=>cl&&onAbrirCliente&&onAbrirCliente(cl)} style={{color:C.acc3,fontWeight:700,fontSize:14,cursor:cl?"pointer":"default",textDecoration:"underline"}}>{cl?cl.nombre:((x.items[0]&&x.items[0].nombre_cliente)||"Cliente")}</div>
+{cl&&<div style={{color:C.text2,fontSize:11}}>{cl.zona} · {cl.direccion}</div>}
+{txt&&<div style={{color:C.text3,fontSize:12,marginTop:2}}>{txt}{tot>0?" · "+fmt(tot):""}</div>}
+</div>
+<div style={{flexShrink:0,textAlign:"right"}}>
+<span style={{display:"inline-block",fontSize:10,fontWeight:800,borderRadius:4,padding:"2px 6px",color:C.warn,background:"#1c1003"}}>PEDIDO DE {etiquetaFecha(x.fecha).toUpperCase()}</span>
+<div><button onClick={()=>{if(window.confirm("Quitar el pedido pendiente de "+(cl?cl.nombre:"este cliente")+"? Usalo si ya no hay que entregarlo."))onQuitarPendiente&&onQuitarPendiente(x.id);}} style={{marginTop:4,background:"none",border:"none",color:C.text2,cursor:"pointer",fontSize:11,textDecoration:"underline"}}>quitar</button></div>
+</div>
+</div>);})}
 {confirmados.map(x=>(<div key={x.id} style={{padding:"9px 14px",borderBottom:"1px solid "+C.border,display:"flex",gap:10,alignItems:"flex-start",opacity:x.entregado?.6:1}}>
 <div style={{flex:1,minWidth:0}}>
 <div onClick={()=>x.cl&&onAbrirCliente&&onAbrirCliente(x.cl)} style={{color:C.acc3,fontWeight:700,fontSize:14,cursor:x.cl?"pointer":"default",textDecoration:x.entregado?"line-through":"underline"}}>{x.nombre}</div>
@@ -731,7 +751,7 @@ return(
 </div>
 );}
 
-function PanelRepartidor({repartidores,productos,pedidos,clientes,cobros,preciosEspeciales,gastos,confirmadosHoy,pedidosCatHoy,onCambiarRol,onActualizar}){
+function PanelRepartidor({repartidores,productos,pedidos,clientes,cobros,preciosEspeciales,gastos,confirmadosHoy,pedidosCatHoy,pendAnt,onCambiarRol,onActualizar}){
 var defaultRepId=localStorage.getItem("vn_repId")||(repartidores[0]?String(repartidores[0].id):"1");
 const [repId,setRepId]=useState(defaultRepId);
 const [enRuta,setEnRuta]=useState(function(){return localStorage.getItem("vn_gps")==="1";});
@@ -933,6 +953,16 @@ return(
 </div>
 </div>);})}
 </div></div>)}
+{(pendAnt||[]).length>0&&(<div style={{marginTop:16,background:C.bg2,borderRadius:13,padding:"14px 15px",border:"1px solid #854d0e"}}>
+<div style={{fontWeight:700,color:C.warn,marginBottom:10,fontSize:13}}>⏰ Pendientes de días anteriores ({pendAnt.length})</div>
+{pendAnt.map(function(x){var c=clientes.find(function(k){return k.id===x.id;});if(!c)return null;return(<div key={x.id} onClick={function(){setClienteAbierto(c);}} style={{padding:"8px 0",borderBottom:"1px solid "+C.border,cursor:"pointer"}}>
+<div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start"}}>
+<div><div style={{color:C.text,fontWeight:600,fontSize:13}}>{c.nombre}</div><div style={{color:C.text2,fontSize:11}}>{c.zona} · {c.direccion}</div>
+{x.items.length>0&&(<div style={{marginTop:4}}>{x.items.map(function(p,i){var pr=productos.find(function(z){return z.id===Number(p.productoid);});return(<span key={i} style={{display:"inline-block",background:C.bg3,border:"1px solid "+C.border,borderRadius:6,padding:"2px 7px",fontSize:11,color:C.acc3,marginRight:4,marginTop:2}}>{p.cantidad}x {pr?pr.name:p.productoid}</span>);})}</div>)}
+</div>
+<span style={{color:C.warn,fontSize:11,fontWeight:700,flexShrink:0}}>Pedido de {etiquetaFecha(x.fecha)}</span>
+</div></div>);})}
+</div>)}
 {entregadosHoy.length>0&&(
 <div style={{marginTop:16,background:C.card,borderRadius:13,padding:14,border:"1px solid "+C.grn2}}>
 <div style={{fontWeight:700,color:C.grn3,marginBottom:10,fontSize:13}}>Entregas de hoy ({entregadosHoy.length}) - {fmt(totalCobradoHoy)}</div>
@@ -1039,19 +1069,36 @@ const [recorrido,setRecorrido]=useState([]);
 const [gastos,setGastos]=useState([]);const [cierres,setCierres]=useState([]);const [bonificaciones,setBonificaciones]=useState([]);const [actividadRep,setActividadRep]=useState([]);
 const [confirmadosHoyApp,setConfirmadosHoyApp]=useState([]);
 const [pedidosCatHoy,setPedidosCatHoy]=useState([]);
-useEffect(()=>{
-async function refrescarConfirmados(){
+const [confAnt,setConfAnt]=useState([]);
+const [catAnt,setCatAnt]=useState([]);
+const refrescarConfirmados=useCallback(async()=>{
 try{
-const rc=await sb.from("confirmaciones").select("*").eq("fecha",today());
+const hoyC=today(),lim=addDays(hoyC,-7);
+const [rc,rp,ra,rb]=await Promise.all([
+sb.from("confirmaciones").select("*").eq("fecha",hoyC),
+sb.from("pedidos_catalogo").select("*").eq("fecha",hoyC).eq("estado","pendiente"),
+sb.from("confirmaciones").select("*").gte("fecha",lim).lt("fecha",hoyC),
+sb.from("pedidos_catalogo").select("*").gte("fecha",lim).lt("fecha",hoyC).eq("estado","pendiente")]);
 if(rc&&rc.data)setConfirmadosHoyApp([...new Set(rc.data.map(x=>x.clienteid))]);
-const rp=await sb.from("pedidos_catalogo").select("*").eq("fecha",today()).eq("estado","pendiente");
 if(rp&&rp.data)setPedidosCatHoy(rp.data);
+if(ra&&ra.data)setConfAnt(ra.data);
+if(rb&&rb.data)setCatAnt(rb.data);
 }catch(e){}
-}
+},[]);
+useEffect(()=>{
+refrescarConfirmados();
 const ch=sb.channel("confirmados").on("postgres_changes",{event:"*",schema:"public",table:"confirmaciones"},()=>refrescarConfirmados()).on("postgres_changes",{event:"*",schema:"public",table:"pedidos_catalogo"},()=>refrescarConfirmados()).subscribe();
 const iv=setInterval(refrescarConfirmados,30000);
 return()=>{sb.removeChannel(ch);clearInterval(iv);};
-},[]);
+},[refrescarConfirmados]);
+async function quitarPendiente(id){
+const hoyC=today(),lim=addDays(hoyC,-7);
+try{
+await sb.from("pedidos_catalogo").update({estado:"cancelado"}).eq("clienteid",id).eq("estado","pendiente").lt("fecha",hoyC);
+await sb.from("confirmaciones").delete().eq("clienteid",id).gte("fecha",lim).lt("fecha",hoyC);
+}catch(e){}
+refrescarConfirmados();
+}
 useEffect(()=>{
 const hoy=new Date().toISOString().slice(0,10);
 sb.from("confirmaciones").select("*").eq("fecha",today()).then(r=>{if(r.data)setConfirmadosHoyApp(r.data.map(x=>x.clienteid));});
@@ -1097,6 +1144,7 @@ const [statsCustomHasta,setStatsCustomHasta]=useState(today());
 const [statsAumCustom,setStatsAumCustom]=useState("");
 const [statsPrecioCustom,setStatsPrecioCustom]=useState({});
 const esPC=useIsDesktop();
+const pendAnt=useMemo(()=>calcPendAnt(confAnt,catAnt,pedidos,confirmadosHoyApp.map(Number)),[confAnt,catAnt,pedidos,confirmadosHoyApp]);
 const [vistaClasica,setVistaClasica]=useState(false);
 const EC={nombre:"",telefono:"",email:"",direccion:"",ciudad:"Colon",provincia:"Buenos Aires",pais:"Argentina",zona:"Z1",notas:"",lat:null,lng:null};
 const [fC,setFC]=useState(EC);
@@ -1161,7 +1209,7 @@ const NAV_PC=[NAV[0],{id:"envivo",label:"En vivo",icon:IC.tr},...NAV.slice(1)];
 if(editProd)return <EditProductoModal producto={editProd} onCerrar={()=>setEditProd(null)} onGuardado={()=>cargarDatos(true)}/>;
 if(!rol)return <RolSelector onSelect={seleccionarRol}/>;
 if(loading)return(<div style={{minHeight:"100vh",background:C.bg,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:16}}><img src={LOGO} style={{width:90,height:90,objectFit:"contain",borderRadius:14}}/><div style={{color:C.acc3,fontWeight:700,fontSize:18}}>Vertiente Natural</div><div style={{color:C.text2,fontSize:14}}>Conectando...</div></div>);
-if(rol==="repartidor")return <PanelRepartidor repartidores={repartidores} productos={productos} pedidos={pedidos} clientes={clientes} cobros={cobros} preciosEspeciales={preciosEspeciales} gastos={gastos} confirmadosHoy={confirmadosHoyApp} pedidosCatHoy={pedidosCatHoy} onCambiarRol={cambiarRol} onActualizar={()=>cargarDatos(true)}/>;
+if(rol==="repartidor")return <PanelRepartidor repartidores={repartidores} productos={productos} pedidos={pedidos} clientes={clientes} cobros={cobros} preciosEspeciales={preciosEspeciales} gastos={gastos} confirmadosHoy={confirmadosHoyApp} pedidosCatHoy={pedidosCatHoy} pendAnt={pendAnt} onCambiarRol={cambiarRol} onActualizar={()=>cargarDatos(true)}/>;
 
 function renderMapa(){
 const clientesConGPS=clientes.filter(c=>c.lat&&c.lng);
@@ -1183,7 +1231,7 @@ const clienteAct=clientes.find(x=>x.id===clienteHistorial.id)||clienteHistorial;
 return <DetalleCliente c={clienteAct} productos={productos} cobros={cobros} pedidos={pedidos} preciosEspeciales={preciosEspeciales} repId={repartidores[0]?.id} onActualizar={()=>cargarDatos(true)} puedeEditar={true} onEditar={()=>{setEditC(clienteAct);setClienteHistorial(null);}} onCerrar={()=>setClienteHistorial(null)}/>;
 }
 if(tab==="mapa")return renderMapa();
-if(tab==="envivo")return(<EnVivo clientes={clientes} productos={productos} repartidores={repartidores} onAbrirCliente={c=>setClienteHistorial(c)}/>);
+if(tab==="envivo")return(<EnVivo clientes={clientes} productos={productos} repartidores={repartidores} pendAnt={pendAnt} onQuitarPendiente={quitarPendiente} onAbrirCliente={c=>setClienteHistorial(c)}/>);
 if(tab==="clientes"&&esPC&&!vistaClasica)return(<PantallaClientesPC clientes={clientes} productos={productos} pedidos={pedidos} cobros={cobros} preciosEspeciales={preciosEspeciales} onActualizar={()=>cargarDatos(true)} onEditar={(c)=>openEditar(c)} onNuevoCliente={openNuevo} onVistaClasica={()=>setVistaClasica(true)}/>);
 if(tab==="clientes")return(<PantallaClientes clientes={clientes} productos={productos} pedidos={pedidos} cobros={cobros} preciosEspeciales={preciosEspeciales} repId={null} onActualizar={()=>cargarDatos(true)} puedeEditar={true} onEditar={(c)=>{openEditar(c);setTab("clientes");}} onNuevoCliente={openNuevo}/>);
 if(tab==="reporte"){
